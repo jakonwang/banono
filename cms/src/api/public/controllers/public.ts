@@ -2,6 +2,16 @@ import { seedData } from '../../../seed-data'
 
 const localized = (cn = '', en = '') => ({ cn, en })
 
+const block = (item: any) => ({
+  title: localized(item?.titleCn || '', item?.titleEn || ''),
+  body: localized(item?.bodyCn || '', item?.bodyEn || '')
+})
+
+const point = (item: any) => ({
+  label: localized(item?.labelCn || '', item?.labelEn || ''),
+  value: localized(item?.valueCn || '', item?.valueEn || '')
+})
+
 const ensureArray = <T>(value: unknown): T[] => (Array.isArray(value) ? (value as T[]) : [])
 
 const mediaUrl = (media: any) => {
@@ -15,15 +25,53 @@ const mediaUrl = (media: any) => {
   return `${String(base).replace(/\/$/, '')}${url}`
 }
 
+const stat = (item: any) => ({
+  value: item?.value || '',
+  label: localized(item?.labelCn || '', item?.labelEn || '')
+})
+
+// Keeps the intrinsic size so the frontend can reserve a frame that fits the picture exactly.
+const picture = (media: any) => ({
+  url: mediaUrl(media),
+  width: media?.width || 0,
+  height: media?.height || 0,
+  caption: media?.caption || ''
+})
+
+const INQUIRY_LIMITS = { name: 100, company: 160, email: 160, phone: 60, message: 4000 } as const
+const RATE_WINDOW_MS = 10 * 60 * 1000
+const RATE_MAX = 8
+const inquiryHits = new Map<string, number[]>()
+
+const clientIp = (ctx: any) => {
+  const direct = String(ctx.request.ip || '')
+  const isLocalProxy = /^(::1|(::ffff:)?127\.)/.test(direct)
+  if (!isLocalProxy) return direct
+  return String(ctx.get('x-real-ip') || '').trim()
+}
+
+const isRateLimited = (ip: string) => {
+  // Behind a proxy that does not forward the client address every visitor looks the same, so do not limit.
+  if (!ip) return false
+  const now = Date.now()
+  if (inquiryHits.size > 5000) inquiryHits.clear()
+  const recent = (inquiryHits.get(ip) || []).filter((time) => now - time < RATE_WINDOW_MS)
+  if (recent.length >= RATE_MAX) return true
+  recent.push(now)
+  inquiryHits.set(ip, recent)
+  return false
+}
+
 export default {
   async site(ctx: any) {
     const [globalSetting, homePage, factoryPage, aboutPage, contactPage, privacyPage, oemPage, downloadPage, categories, products, certificates] =
       await Promise.all([
-        (strapi.documents('api::global-setting.global-setting') as any).findFirst({ status: 'draft' }),
+        (strapi.documents('api::global-setting.global-setting') as any).findFirst({ status: 'draft', populate: ['logo', 'logoLight', 'whatsappQr', 'wechatQr'] }),
         (strapi.documents('api::home-page.home-page') as any).findFirst({
           status: 'draft',
           populate: {
             heroImage: true,
+            heroSlides: { populate: ['image'] },
             stats: true,
             advantages: true,
             downloads: { populate: ['file'] },
@@ -36,9 +84,9 @@ export default {
             customerImage: true
           }
         }),
-        (strapi.documents('api::factory-page.factory-page') as any).findFirst({ status: 'draft', populate: ['gallery'] }),
-        (strapi.documents('api::about-page.about-page') as any).findFirst({ status: 'draft', populate: ['teamImages'] }),
-        (strapi.documents('api::contact-page.contact-page') as any).findFirst({ status: 'draft', populate: ['mapImage'] }),
+        (strapi.documents('api::factory-page.factory-page') as any).findFirst({ status: 'draft', populate: ['gallery', 'capabilities', 'qualityPoints', 'stats'] }),
+        (strapi.documents('api::about-page.about-page') as any).findFirst({ status: 'draft', populate: ['teamImages', 'timeline', 'values'] }),
+        (strapi.documents('api::contact-page.contact-page') as any).findFirst({ status: 'draft', populate: ['mapImage', 'formHints'] }),
         (strapi.documents('api::privacy-page.privacy-page') as any).findFirst({ status: 'draft' }),
         (strapi.documents('api::oem-page.oem-page') as any).findFirst({ status: 'draft', populate: ['heroImage', 'capabilities'] }),
         (strapi.documents('api::download-page.download-page') as any).findFirst({ status: 'draft', populate: { heroImage: true, downloads: { populate: ['file'] } } }),
@@ -64,11 +112,34 @@ export default {
     const certificateList = ensureArray<any>(certificates)
 
     ctx.body = {
-      brand: localized(globalSetting?.brandCn || 'Qiaotian Enterprise', globalSetting?.brandEn || 'Qiaotian Enterprise'),
+      brand: localized(globalSetting?.brandCn || '乔天', globalSetting?.brandEn || 'JoeSky'),
       brandIdentity: {
         mark: globalSetting?.logoMark || '',
         tagline: globalSetting?.brandTagline || ''
       },
+      logo: { dark: mediaUrl(globalSetting?.logo), light: mediaUrl(globalSetting?.logoLight) },
+      seo: { title: globalSetting?.seoTitle || '', description: globalSetting?.seoDescription || '' },
+      social: {
+        whatsappNumber: globalSetting?.whatsappNumber || '',
+        whatsappQr: mediaUrl(globalSetting?.whatsappQr),
+        wechatId: globalSetting?.wechatId || '',
+        wechatQr: mediaUrl(globalSetting?.wechatQr)
+      },
+      factory: {
+        gallery: ensureArray<any>(factoryPage?.gallery).map(picture).filter((item) => item.url),
+        capabilities: ensureArray<any>(factoryPage?.capabilities).map(point),
+        qualityPoints: ensureArray<any>(factoryPage?.qualityPoints).map(point),
+        stats: ensureArray<any>(factoryPage?.stats).map(stat)
+      },
+      about: {
+        teamImages: ensureArray<any>(aboutPage?.teamImages).map(picture).filter((item) => item.url),
+        timeline: ensureArray<any>(aboutPage?.timeline).map((item) => ({ year: item?.year || '', ...block(item) })),
+        values: ensureArray<any>(aboutPage?.values).map(block)
+      },
+      formHints: ensureArray<any>(contactPage?.formHints).map(point),
+      heroSlides: ensureArray<any>(homePage?.heroSlides)
+        .map((item) => ({ image: mediaUrl(item?.image), ...block(item) }))
+        .filter((item) => item.image),
       hero: {
         title: localized(homePage?.heroTitleCn || '', homePage?.heroTitleEn || ''),
         body: localized(homePage?.heroBodyCn || '', homePage?.heroBodyEn || '')
@@ -91,6 +162,7 @@ export default {
         label: localized(item?.labelCn || '', item?.labelEn || '')
       })),
       home: {
+        advantages: ensureArray<any>(homePage?.advantages).map(block),
         downloads: ensureArray<any>(homePage?.downloads).map((item) => ({
           title: localized(item.titleCn || '', item.titleEn || ''),
           body: localized(item.bodyCn || '', item.bodyEn || ''),
@@ -210,18 +282,35 @@ export default {
     const body = ctx.request.body || {}
     const payload = body.data || body
 
-    if (!payload?.name || !payload?.email || !payload?.message) {
+    // Honeypot: the field is hidden from people, so only bots fill it in.
+    if (payload?.website) {
+      ctx.body = { ok: true }
+      return
+    }
+
+    const clean = Object.fromEntries(
+      Object.entries(INQUIRY_LIMITS).map(([key, max]) => [
+        key,
+        typeof payload?.[key] === 'string' ? payload[key].trim().slice(0, max) : ''
+      ])
+    ) as Record<keyof typeof INQUIRY_LIMITS, string>
+
+    if (!clean.name || !clean.email || !clean.message) {
       return ctx.badRequest('name, email and message are required')
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(clean.email)) {
+      return ctx.badRequest('email is invalid')
+    }
+    if (isRateLimited(clientIp(ctx))) {
+      ctx.status = 429
+      ctx.body = { error: { message: 'Too many inquiries, please try again later' } }
+      return
     }
 
     try {
       const created = await (strapi.documents('api::inquiry.inquiry') as any).create({
         data: {
-          name: payload.name,
-          company: payload.company || '',
-          email: payload.email,
-          phone: payload.phone || '',
-          message: payload.message,
+          ...clean,
           status: 'new',
           notes: ''
         }

@@ -31,15 +31,17 @@ find "$CMS_PUBLIC_DIR" -mindepth 1 -maxdepth 1 ! -name uploads -exec rm -rf {} +
 cp -r "$FRONTEND_DIR/dist/"* "$CMS_PUBLIC_DIR/"
 
 echo "[6/8] Creating CMS .env if missing"
+new_secret() { node -e "process.stdout.write(require('crypto').randomBytes(24).toString('hex'))"; }
 if [ ! -f "$CMS_ENV_FILE" ]; then
   cat > "$CMS_ENV_FILE" <<EOF
 HOST=0.0.0.0
 PORT=$PORT
-APP_KEYS=banono_app_key_1,banono_app_key_2,banono_app_key_3,banono_app_key_4
-API_TOKEN_SALT=banono_api_token_salt_2026
-ADMIN_JWT_SECRET=banono_admin_jwt_secret_2026
-TRANSFER_TOKEN_SALT=banono_transfer_token_salt_2026
-JWT_SECRET=banono_jwt_secret_2026
+APP_KEYS=$(new_secret),$(new_secret),$(new_secret),$(new_secret)
+ENCRYPTION_KEY=$(new_secret)
+API_TOKEN_SALT=$(new_secret)
+ADMIN_JWT_SECRET=$(new_secret)
+TRANSFER_TOKEN_SALT=$(new_secret)
+JWT_SECRET=$(new_secret)
 DATABASE_CLIENT=sqlite
 DATABASE_FILENAME=.tmp/data.db
 NODE_ENV=production

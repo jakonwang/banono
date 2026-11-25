@@ -10,20 +10,75 @@
     "draftAndPublish": true
   },
   "attributes": {
-    "brandCn": { "type": "string" },
-    "brandEn": { "type": "string" },
-    "logoMark": { "type": "string", "maxLength": 4 },
-    "brandTagline": { "type": "string" },
-    "phone": { "type": "string" },
-    "email": { "type": "string" },
-    "addressCn": { "type": "text" },
-    "addressEn": { "type": "text" },
-    "seoTitle": { "type": "string" },
-    "seoDescription": { "type": "text" },
+    "brandCn": {
+      "type": "string"
+    },
+    "brandEn": {
+      "type": "string"
+    },
+    "logoMark": {
+      "type": "string",
+      "maxLength": 4
+    },
+    "brandTagline": {
+      "type": "string"
+    },
+    "phone": {
+      "type": "string"
+    },
+    "email": {
+      "type": "string"
+    },
+    "addressCn": {
+      "type": "text"
+    },
+    "addressEn": {
+      "type": "text"
+    },
+    "seoTitle": {
+      "type": "string"
+    },
+    "seoDescription": {
+      "type": "text"
+    },
     "navItems": {
       "type": "component",
       "repeatable": true,
       "component": "shared.nav-item"
+    },
+    "logo": {
+      "type": "media",
+      "multiple": false,
+      "allowedTypes": [
+        "images"
+      ]
+    },
+    "logoLight": {
+      "type": "media",
+      "multiple": false,
+      "allowedTypes": [
+        "images"
+      ]
+    },
+    "whatsappNumber": {
+      "type": "string"
+    },
+    "whatsappQr": {
+      "type": "media",
+      "multiple": false,
+      "allowedTypes": [
+        "images"
+      ]
+    },
+    "wechatId": {
+      "type": "string"
+    },
+    "wechatQr": {
+      "type": "media",
+      "multiple": false,
+      "allowedTypes": [
+        "images"
+      ]
     }
   }
 }

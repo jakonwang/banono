@@ -1,58 +1,74 @@
-export type StrapiMedia = {
-  url?: string
+export type LocalizedText = { cn?: string; en?: string }
+export type TextBlock = { title: LocalizedText; body: LocalizedText }
+export type Point = { label: LocalizedText; value: LocalizedText }
+export type Stat = { value: string; label: LocalizedText }
+export type Picture = { url: string; width?: number; height?: number; caption?: string }
+export type Download = TextBlock & { file: string }
+export type CaseItem = TextBlock & { image: string }
+export type Testimonial = {
+  quote: LocalizedText
+  author: LocalizedText
+  company: string
+  avatar?: string
+  location?: string
+  rating?: number
+}
+
+export type Product = {
+  id: string
+  slug?: string
+  name: LocalizedText
+  summary: LocalizedText
+  gallery?: string[]
+  specifications?: Point[]
+  sellingPoints?: Point[]
+  tags?: string[]
+  image?: string
+  categorySlug?: string
+  categoryId?: string
+}
+
+export type ProductCategory = {
+  id: string
+  parentId?: string
+  slug?: string
+  name?: LocalizedText
+  description?: LocalizedText
+  sort?: number
+  status?: string
 }
 
 export type SiteData = {
-  brand?: { cn?: string; en?: string }
+  brand?: LocalizedText
   brandIdentity?: { mark?: string; tagline?: string }
-  oemPage?: {
-    heroTitle?: { cn?: string; en?: string }
-    heroBody?: { cn?: string; en?: string }
-    intro?: { cn?: string; en?: string }
-    heroImage?: string
-    capabilities?: Array<{ title: { cn?: string; en?: string }; body: { cn?: string; en?: string } }>
-  }
-  downloadPage?: {
-    heroTitle?: { cn?: string; en?: string }
-    heroBody?: { cn?: string; en?: string }
-    intro?: { cn?: string; en?: string }
-    heroImage?: string
-    downloads?: Array<{ title: { cn?: string; en?: string }; body: { cn?: string; en?: string }; file: string }>
-  }
-  hero?: { title?: { cn?: string; en?: string }; body?: { cn?: string; en?: string } }
-  products?: Array<{
-    id: string
-    slug?: string
-    name: { cn?: string; en?: string }
-    summary: { cn?: string; en?: string }
-    tags?: string[]
-    image?: string
-  }>
-  stats?: Array<{ value: string; label: { cn?: string; en?: string } }>
-  contact?: { phone?: string; email?: string; address?: { cn?: string; en?: string } }
+  logo?: { dark?: string; light?: string }
+  seo?: { title?: string; description?: string }
+  social?: { whatsappNumber?: string; whatsappQr?: string; wechatId?: string; wechatQr?: string }
+  heroSlides?: Array<{ image: string } & TextBlock>
+  hero?: { title?: LocalizedText; body?: LocalizedText }
+  products?: Product[]
+  stats?: Stat[]
+  contact?: { phone?: string; email?: string; address?: LocalizedText }
+  formHints?: Point[]
   images?: Record<string, string>
-  sections?: {
-    factory?: { heroTitle?: { cn?: string; en?: string }; heroBody?: { cn?: string; en?: string } }
-    about?: { heroTitle?: { cn?: string; en?: string }; heroBody?: { cn?: string; en?: string } }
-    contact?: { heroTitle?: { cn?: string; en?: string }; heroBody?: { cn?: string; en?: string } }
-    privacy?: { heroTitle?: { cn?: string; en?: string }; heroBody?: { cn?: string; en?: string } }
+  factory?: { gallery?: Picture[]; capabilities?: Point[]; qualityPoints?: Point[]; stats?: Stat[] }
+  about?: { teamImages?: Picture[]; timeline?: Array<{ year: string } & TextBlock>; values?: TextBlock[] }
+  home?: {
+    advantages?: TextBlock[]
+    downloads?: Download[]
+    cases?: CaseItem[]
+    testimonials?: Testimonial[]
+    video?: { title: LocalizedText; body: LocalizedText; url: string; poster: string }
+    customization?: TextBlock[]
+    faq?: Array<{ question: LocalizedText; answer: LocalizedText }>
   }
-  categories?: Array<{
-    id: string
-    parentId?: string
-    slug?: string
-    name?: { cn?: string; en?: string }
-    description?: { cn?: string; en?: string }
-    sort?: number
-    status?: string
-  }>
-  certificates?: Array<{
-    id: string
-    title?: { cn?: string; en?: string }
-    issuer?: string
-    image?: string
-    sort?: number
-  }>
+  oemPage?: { heroTitle?: LocalizedText; heroBody?: LocalizedText; intro?: LocalizedText; heroImage?: string; capabilities?: TextBlock[] }
+  downloadPage?: { heroTitle?: LocalizedText; heroBody?: LocalizedText; intro?: LocalizedText; heroImage?: string; downloads?: Download[] }
+  sections?: Partial<
+    Record<'factory' | 'about' | 'contact' | 'privacy', { heroTitle?: LocalizedText; heroBody?: LocalizedText; intro?: LocalizedText }>
+  >
+  categories?: ProductCategory[]
+  certificates?: Array<{ id: string; title?: LocalizedText; issuer?: string; image?: string; sort?: number }>
 }
 
 export type InquiryPayload = {
@@ -61,26 +77,19 @@ export type InquiryPayload = {
   email: string
   phone: string
   message: string
+  website?: string
 }
 
 const cmsBase = ((import.meta.env.VITE_CMS_BASE as string | undefined) || '').replace(/\/$/, '')
 
-async function cmsFetch<T>(path: string, options: RequestInit = {}) {
-  const response = await fetch(`${cmsBase}${path}`, {
+export async function loadSiteFromCms(): Promise<SiteData> {
+  const response = await fetch(`${cmsBase}/api/public/site`, {
     cache: 'no-store',
-    ...options,
-    headers: {
-      Accept: 'application/json',
-      ...(options.headers || {})
-    }
+    headers: { Accept: 'application/json' },
+    signal: AbortSignal.timeout(15000)
   })
-  if (!response.ok) throw new Error(`CMS request failed: ${path}`)
-  return response.json() as Promise<T>
-}
-
-export async function loadSiteFromCms() {
-  const result = await cmsFetch<SiteData>('/api/public/site')
-  return { site: result }
+  if (!response.ok) throw new Error(`CMS request failed (${response.status})`)
+  return response.json() as Promise<SiteData>
 }
 
 export async function submitInquiryToCms(payload: InquiryPayload) {
@@ -90,25 +99,5 @@ export async function submitInquiryToCms(payload: InquiryPayload) {
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(payload)
   })
-  if (!response.ok) {
-    const contentType = response.headers.get('content-type') || ''
-    let detail = ''
-
-    try {
-      if (contentType.includes('application/json')) {
-        const data = await response.json()
-        detail =
-          data?.error?.message ||
-          data?.message ||
-          data?.data?.message ||
-          JSON.stringify(data)
-      } else {
-        detail = (await response.text()).trim()
-      }
-    } catch {
-      detail = ''
-    }
-
-    throw new Error(detail || `Failed to submit inquiry (${response.status})`)
-  }
+  if (!response.ok) throw new Error(`Inquiry request failed (${response.status})`)
 }

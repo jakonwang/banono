@@ -21,13 +21,13 @@ type ProductSeed = {
 
 export const seedData = {
   globalSetting: {
-    brandCn: '乔天企业',
-    brandEn: 'Qiaotian Enterprise',
+    brandCn: '乔天',
+    brandEn: 'JoeSky',
     phone: '+86 (755) 2345 6789',
     email: 'sales@qiaotian.com',
     addressCn: '深圳市宝安区高新产业园 4 栋',
     addressEn: "Building 4, High-Tech Industrial Park, Bao'an, Shenzhen",
-    seoTitle: 'Qiaotian Enterprise',
+    seoTitle: 'JoeSky | 3C Accessories Manufacturer',
     seoDescription: 'Professional 3C accessories manufacturing'
   },
   homePage: {
@@ -73,7 +73,7 @@ export const seedData = {
       { questionCn: '支持哪些认证？', questionEn: 'Which certifications are supported?', answerCn: '认证要求取决于产品和目标市场，请提供具体型号与市场以便核对。', answerEn: 'Requirements depend on the product and destination market. Share both so we can verify.' },
       { questionCn: '售后如何处理？', questionEn: 'How is after-sales handled?', answerCn: '请提供订单号、产品信息和问题描述，业务团队会按订单约定跟进处理。', answerEn: 'Provide the order reference, product details, and issue description. Our team will follow the agreed order terms.' }
     ],
-    videoTitleCn: '走进乔天制造现场', videoTitleEn: 'Inside Qiaotian Manufacturing',
+    videoTitleCn: '走进乔天制造现场', videoTitleEn: 'Inside JoeSky Manufacturing',
     videoBodyCn: '查看研发、生产、质检与包装协同流程。', videoBodyEn: 'Explore our engineering, production, QC, and packaging workflow.', videoUrl: ''
   },
   factoryPage: {
@@ -126,7 +126,7 @@ export const seedData = {
     heroTitleCn: '规模化中的精密制造',
     heroTitleEn: 'Engineering Precision at Scale',
     heroBodyCn: '乔天企业持续以工程化能力、交付纪律与创新研发，为全球 3C 制造树立更高标准。',
-    heroBodyEn: 'Qiaotian sets a higher benchmark for 3C manufacturing through engineering discipline and reliable execution.',
+    heroBodyEn: 'JoeSky sets a higher benchmark for 3C manufacturing through engineering discipline and reliable execution.',
     introCn: '我们专注 3C 配件制造与出口协同，围绕产品开发、生产交付、质量管理与品牌定制提供长期服务。',
     introEn: 'We focus on 3C accessories manufacturing and export execution across product development, delivery, quality, and branding.',
     timeline: [
@@ -229,10 +229,10 @@ export const seedData = {
       slug: 'protective-cases'
     },
     {
-      nameCn: '镜头配件',
-      nameEn: 'Camera Accessories',
-      descriptionCn: '镜头膜及相机区域防护配件。',
-      descriptionEn: 'Lens film and camera module accessories.',
+      nameCn: '数码配件',
+      nameEn: 'Digital Accessories',
+      descriptionCn: '镜头膜、相机防护及更多数码周边配件。',
+      descriptionEn: 'Lens film, camera protection, and more digital accessories.',
       sort: 3,
       availability: 'enabled',
       slug: 'camera-accessories'
@@ -281,7 +281,7 @@ export const seedData = {
     }
   ] as ProductSeed[],
   certificates: [
-    { titleCn: 'ISO 9001 认证', titleEn: 'ISO 9001 Certificate', issuer: 'SGS', sort: 1 },
-    { titleCn: 'ISO 14001 认证', titleEn: 'ISO 14001 Certificate', issuer: 'SGS', sort: 2 }
+    { titleCn: 'ISO 9001 认证', titleEn: 'ISO 9001 Certificate', issuer: 'Shenzhen Huayun Testing & Certification Co., Ltd.', sort: 1 },
+    { titleCn: 'ISO 14001 认证', titleEn: 'ISO 14001 Certificate', issuer: 'Shenzhen Huayun Testing & Certification Co., Ltd.', sort: 2 }
   ]
 }

@@ -1,293 +1,114 @@
 import type { Core } from '@strapi/strapi'
 import { runBootstrapSelfHeal } from './bootstrap-self-heal'
+import { runContentMigrations } from './content-migrations'
 import { seedData } from './seed-data'
 
-const suspiciousTextPattern = /[浼鍒銆闈㈠悜鍝佺墝鍟嗘笭閬撳晢鈥€]/
-const looksGarbled = (value: unknown) => typeof value === 'string' && suspiciousTextPattern.test(value)
+// Characters that appear when UTF-8 Chinese is decoded as GBK. One alone may be legitimate text.
+const mojibakePattern = /[浼鍒銆闈鍝墝鍟笭閬鈥]/g
+const looksGarbled = (value: unknown) => typeof value === 'string' && (value.match(mojibakePattern) || []).length >= 2
 
-const shouldRepairSingle = (record: any, keys: string[]) =>
-  !record || keys.some((key) => !record[key] || looksGarbled(record[key]))
+/**
+ * Seeding only ever creates missing records. An existing record is never replaced, because a restart
+ * must not undo what editors saved; the single exception is replacing individual garbled text fields.
+ */
+const garbledFieldsFrom = (record: any, seed: Record<string, any>) =>
+  Object.fromEntries(
+    Object.entries(seed).filter(([key, value]) => typeof value === 'string' && looksGarbled(record?.[key]))
+  )
 
-const shouldRepairBrand = (record: any) =>
-  !record ||
-  looksGarbled(record.brandCn) ||
-  !record.brandCn ||
-  String(record.brandCn).trim().toUpperCase() === 'BANONO'
+const seedSingle = async (strapi: Core.Strapi, uid: string, seed: Record<string, any>) => {
+  const documents = strapi.documents(uid as any) as any
+  const record = await documents.findFirst({ status: 'draft' })
+  if (!record) {
+    await documents.create({ data: seed })
+    return
+  }
+  const repairs = garbledFieldsFrom(record, seed)
+  if (Object.keys(repairs).length) await documents.update({ documentId: record.documentId, status: 'draft', data: repairs })
+}
 
-const shouldRepairHomePage = (record: any) =>
-  !record ||
-  looksGarbled(record.heroTitleCn) ||
-  looksGarbled(record.heroBodyCn) ||
-  !record.heroTitleCn ||
-  !record.heroBodyCn ||
-  !Array.isArray(record.stats) ||
-  record.stats.length === 0
-
-const shouldRepairCategory = (record: any) =>
-  !record || looksGarbled(record.nameCn) || looksGarbled(record.descriptionCn)
-
-const shouldRepairProduct = (record: any) =>
-  !record || looksGarbled(record.titleCn) || looksGarbled(record.summaryCn)
-
-const shouldRepairCertificate = (record: any) => !record || looksGarbled(record.titleCn)
-
-const homePageEditableFields = [
-  'heroTitleCn', 'heroTitleEn', 'heroBodyCn', 'heroBodyEn', 'heroImage', 'heroBackgroundUrl',
-  'stats.value', 'stats.labelCn', 'stats.labelEn',
-  'advantages.titleCn', 'advantages.titleEn', 'advantages.bodyCn', 'advantages.bodyEn',
-  'downloads.titleCn', 'downloads.titleEn', 'downloads.bodyCn', 'downloads.bodyEn', 'downloads.file',
-  'cases.titleCn', 'cases.titleEn', 'cases.bodyCn', 'cases.bodyEn', 'cases.image',
-  'testimonials.quoteCn', 'testimonials.quoteEn', 'testimonials.authorCn', 'testimonials.authorEn', 'testimonials.company', 'testimonials.avatar', 'testimonials.location', 'testimonials.rating',
-  'customization.titleCn', 'customization.titleEn', 'customization.bodyCn', 'customization.bodyEn',
-  'faq.questionCn', 'faq.questionEn', 'faq.answerCn', 'faq.answerEn',
-  'videoTitleCn', 'videoTitleEn', 'videoBodyCn', 'videoBodyEn', 'videoUrl', 'videoPoster',
-  'teamImage', 'customerImage'
-]
-
-const syncHomePagePermissions = async (strapi: Core.Strapi) => {
-  const permissions = await strapi.db.query('admin::permission').findMany({
-    where: {
-      subject: 'api::home-page.home-page',
-      action: { $in: ['plugin::content-manager.explorer.create', 'plugin::content-manager.explorer.read', 'plugin::content-manager.explorer.update'] }
-    },
-    populate: ['role']
-  })
-
-  for (const permission of permissions as any[]) {
-    const roleCode = permission.role?.code
-    if (roleCode !== 'strapi-editor' && roleCode !== 'strapi-author') continue
-    const currentFields = permission.properties?.fields || []
-    if (homePageEditableFields.every((field) => currentFields.includes(field))) continue
-    await strapi.db.query('admin::permission').update({
-      where: { id: permission.id },
-      data: { properties: { ...(permission.properties || {}), fields: homePageEditableFields } }
-    })
+const seedCollection = async (strapi: Core.Strapi, uid: string, items: Array<Record<string, any>>, key: string) => {
+  const documents = strapi.documents(uid as any) as any
+  const existing = (await documents.findMany({ status: 'draft' })) as any[]
+  if (!existing.length) {
+    for (const item of items) await documents.create({ data: item })
+    return
+  }
+  for (const item of items) {
+    const record = existing.find((entry) => entry[key] === item[key])
+    const repairs = record ? garbledFieldsFrom(record, item) : {}
+    if (Object.keys(repairs).length) await documents.update({ documentId: record.documentId, status: 'draft', data: repairs })
   }
 }
 
-const repairHomeTestimonialLinks = async (strapi: Core.Strapi) => {
-  const db = strapi.db.connection
-  const hasTable = await db.schema.hasTable('components_shared_home_testimonials')
-  if (!hasTable || !(await db.schema.hasTable('home_pages_cmps'))) return
+// Fields added after the editor/author roles were configured; appended so those roles can edit them.
+const editableFields: Record<string, string[]> = {
+  'api::home-page.home-page': [
+    'heroTitleCn', 'heroTitleEn', 'heroBodyCn', 'heroBodyEn', 'heroImage', 'heroBackgroundUrl',
+    'heroSlides.image', 'heroSlides.titleCn', 'heroSlides.titleEn', 'heroSlides.bodyCn', 'heroSlides.bodyEn',
+    'stats.value', 'stats.labelCn', 'stats.labelEn',
+    'advantages.titleCn', 'advantages.titleEn', 'advantages.bodyCn', 'advantages.bodyEn',
+    'downloads.titleCn', 'downloads.titleEn', 'downloads.bodyCn', 'downloads.bodyEn', 'downloads.file',
+    'cases.titleCn', 'cases.titleEn', 'cases.bodyCn', 'cases.bodyEn', 'cases.image',
+    'testimonials.quoteCn', 'testimonials.quoteEn', 'testimonials.authorCn', 'testimonials.authorEn', 'testimonials.company', 'testimonials.avatar', 'testimonials.location', 'testimonials.rating',
+    'customization.titleCn', 'customization.titleEn', 'customization.bodyCn', 'customization.bodyEn',
+    'faq.questionCn', 'faq.questionEn', 'faq.answerCn', 'faq.answerEn',
+    'videoTitleCn', 'videoTitleEn', 'videoBodyCn', 'videoBodyEn', 'videoUrl', 'videoPoster',
+    'teamImage', 'customerImage'
+  ],
+  'api::global-setting.global-setting': ['logo', 'logoLight', 'whatsappNumber', 'whatsappQr', 'wechatId', 'wechatQr'],
+  'api::factory-page.factory-page': ['stats.value', 'stats.labelCn', 'stats.labelEn']
+}
 
-  const homePages = await db('home_pages').select('id').orderBy('id')
-  if (!homePages.length) return
+const syncEditorPermissions = async (strapi: Core.Strapi) => {
+  for (const [subject, fields] of Object.entries(editableFields)) {
+    const permissions = await strapi.db.query('admin::permission').findMany({
+      where: {
+        subject,
+        action: { $in: ['plugin::content-manager.explorer.create', 'plugin::content-manager.explorer.read', 'plugin::content-manager.explorer.update'] }
+      },
+      populate: ['role']
+    })
 
-  const homePageId = homePages[0].id
-  const components = await db('components_shared_home_testimonials').select('id').orderBy('id')
-  if (!components.length) return
-
-  const links = await db('home_pages_cmps')
-    .select('cmp_id')
-    .where({ entity_id: homePageId, component_type: 'shared.home-testimonial', field: 'testimonials' })
-  const linkedIds = new Set(links.map((link: { cmp_id: number }) => String(link.cmp_id)))
-  const missing = components.filter((component: { id: number }) => !linkedIds.has(String(component.id)))
-  if (!missing.length) return
-
-  const currentOrder = await db('home_pages_cmps')
-    .where({ entity_id: homePageId, field: 'testimonials' })
-    .max({ maxOrder: 'order' })
-    .first()
-  let order = Number(currentOrder?.maxOrder || 0)
-  await db.transaction(async (trx) => {
-    for (const component of missing) {
-      order += 1
-      await trx('home_pages_cmps').insert({
-        entity_id: homePageId,
-        cmp_id: component.id,
-        component_type: 'shared.home-testimonial',
-        field: 'testimonials',
-        order
+    for (const permission of permissions as any[]) {
+      const roleCode = permission.role?.code
+      if (roleCode !== 'strapi-editor' && roleCode !== 'strapi-author') continue
+      const current: string[] = permission.properties?.fields || []
+      const merged = [...new Set([...current, ...fields])]
+      if (merged.length === current.length) continue
+      await strapi.db.query('admin::permission').update({
+        where: { id: permission.id },
+        data: { properties: { ...(permission.properties || {}), fields: merged } }
       })
     }
-  })
+  }
 }
 
 export default {
-  /**
-   * An asynchronous register function that runs before
-   * your application is initialized.
-   *
-   * This gives you an opportunity to extend code.
-   */
-  register(/* { strapi }: { strapi: Core.Strapi } */) {},
+  register() {},
 
-  /**
-   * An asynchronous bootstrap function that runs before
-   * your application gets started.
-   *
-   * This gives you an opportunity to set up your data model,
-   * run jobs, or perform some special logic.
-   */
   async bootstrap({ strapi }: { strapi: Core.Strapi }) {
     await runBootstrapSelfHeal(strapi)
 
-    const globalSetting = await strapi.documents('api::global-setting.global-setting').findFirst({ status: 'draft' })
-    if (!globalSetting) {
-      await strapi.documents('api::global-setting.global-setting').create({ data: seedData.globalSetting })
-    } else if (shouldRepairBrand(globalSetting) || shouldRepairSingle(globalSetting, ['addressCn'])) {
-      await strapi.documents('api::global-setting.global-setting').update({
-        documentId: (globalSetting as any).documentId,
-        status: 'draft',
-        data: {
-          ...seedData.globalSetting,
-          brandEn: (globalSetting as any).brandEn || seedData.globalSetting.brandEn
-        }
-      })
-    }
+    await seedSingle(strapi, 'api::global-setting.global-setting', seedData.globalSetting)
+    await seedSingle(strapi, 'api::home-page.home-page', seedData.homePage)
+    await seedSingle(strapi, 'api::factory-page.factory-page', seedData.factoryPage)
+    await seedSingle(strapi, 'api::about-page.about-page', seedData.aboutPage)
+    await seedSingle(strapi, 'api::contact-page.contact-page', seedData.contactPage)
+    await seedSingle(strapi, 'api::privacy-page.privacy-page', seedData.privacyPage)
+    await seedCollection(strapi, 'api::product-category.product-category', seedData.categories, 'slug')
 
-    const homePage = await strapi.documents('api::home-page.home-page').findFirst({ status: 'draft' })
-    if (!homePage) {
-      await strapi.documents('api::home-page.home-page').create({ data: seedData.homePage })
-    } else if (shouldRepairHomePage(homePage)) {
-      await strapi.documents('api::home-page.home-page').update({
-        documentId: (homePage as any).documentId,
-        status: 'draft',
-        data: seedData.homePage
-      })
-    }
-    if (homePage && (!Array.isArray((homePage as any).customization) || (homePage as any).customization.length === 0 || !Array.isArray((homePage as any).faq) || (homePage as any).faq.length === 0)) {
-      await strapi.documents('api::home-page.home-page').update({
-        documentId: (homePage as any).documentId,
-        status: 'draft',
-        data: {
-          ...(!Array.isArray((homePage as any).customization) || (homePage as any).customization.length === 0 ? { customization: seedData.homePage.customization } : {}),
-          ...(!Array.isArray((homePage as any).faq) || (homePage as any).faq.length === 0 ? { faq: seedData.homePage.faq } : {})
-        }
-      })
-    }
-    await syncHomePagePermissions(strapi)
-    await repairHomeTestimonialLinks(strapi)
+    const categories = (await strapi.documents('api::product-category.product-category').findMany({ status: 'draft' })) as any[]
+    const categoryIds = new Map(categories.map((item) => [item.slug, item.documentId]))
+    await seedCollection(
+      strapi,
+      'api::product.product',
+      seedData.products.map(({ categorySlug, ...item }) => ({ ...item, category: categoryIds.get(categorySlug) || null })),
+      'slug'
+    )
+    await seedCollection(strapi, 'api::certificate.certificate', seedData.certificates, 'sort')
 
-    const factoryPage = await strapi.documents('api::factory-page.factory-page').findFirst({ status: 'draft' })
-    if (!factoryPage) {
-      await strapi.documents('api::factory-page.factory-page').create({ data: seedData.factoryPage })
-    } else if (shouldRepairSingle(factoryPage, ['heroTitleCn', 'heroBodyCn'])) {
-      await strapi.documents('api::factory-page.factory-page').update({
-        documentId: (factoryPage as any).documentId,
-        status: 'draft',
-        data: seedData.factoryPage
-      })
-    }
-
-    const aboutPage = await strapi.documents('api::about-page.about-page').findFirst({ status: 'draft' })
-    if (!aboutPage) {
-      await strapi.documents('api::about-page.about-page').create({ data: seedData.aboutPage })
-    } else if (shouldRepairSingle(aboutPage, ['heroTitleCn', 'heroBodyCn', 'introCn'])) {
-      await strapi.documents('api::about-page.about-page').update({
-        documentId: (aboutPage as any).documentId,
-        status: 'draft',
-        data: seedData.aboutPage
-      })
-    }
-
-    const contactPage = await strapi.documents('api::contact-page.contact-page').findFirst({ status: 'draft' })
-    if (!contactPage) {
-      await strapi.documents('api::contact-page.contact-page').create({ data: seedData.contactPage })
-    } else if (shouldRepairSingle(contactPage, ['heroTitleCn', 'heroBodyCn', 'addressCn'])) {
-      await strapi.documents('api::contact-page.contact-page').update({
-        documentId: (contactPage as any).documentId,
-        status: 'draft',
-        data: seedData.contactPage
-      })
-    }
-
-    const privacyPage = await strapi.documents('api::privacy-page.privacy-page').findFirst({ status: 'draft' })
-    if (!privacyPage) {
-      await strapi.documents('api::privacy-page.privacy-page').create({ data: seedData.privacyPage })
-    } else if (shouldRepairSingle(privacyPage, ['titleCn', 'bodyCn'])) {
-      await strapi.documents('api::privacy-page.privacy-page').update({
-        documentId: (privacyPage as any).documentId,
-        status: 'draft',
-        data: seedData.privacyPage
-      })
-    }
-
-    const existingCategories = await strapi.documents('api::product-category.product-category').findMany({ status: 'draft' })
-    if (!existingCategories.length) {
-      for (const item of seedData.categories) {
-        await strapi.documents('api::product-category.product-category').create({
-            data: {
-              ...item,
-              availability: item.availability as 'enabled' | 'disabled'
-            }
-        })
-      }
-    } else {
-      for (const item of seedData.categories) {
-        const existing = (existingCategories as any[]).find((record) => record.slug === item.slug)
-        if (shouldRepairCategory(existing)) {
-          if (existing?.documentId) {
-            await strapi.documents('api::product-category.product-category').update({
-              documentId: existing.documentId,
-              status: 'draft',
-                data: {
-                  ...item,
-                  availability: item.availability as 'enabled' | 'disabled'
-                }
-            })
-          }
-        }
-      }
-    }
-
-    const categories = await strapi.documents('api::product-category.product-category').findMany({ status: 'draft' })
-    const categoryMap = new Map(categories.map((item: any) => [item.slug, item.documentId]))
-
-    const existingProducts = await strapi.documents('api::product.product').findMany({ status: 'draft' })
-    if (!existingProducts.length) {
-      for (const item of seedData.products) {
-        await strapi.documents('api::product.product').create({
-          data: {
-            titleCn: item.titleCn,
-            titleEn: item.titleEn,
-            summaryCn: item.summaryCn,
-            summaryEn: item.summaryEn,
-            slug: item.slug,
-            tags: item.tags,
-            status: item.status as 'published' | 'draft',
-            category: categoryMap.get(item.categorySlug) || null
-          }
-        })
-      }
-    } else {
-      for (const item of seedData.products) {
-        const existing = (existingProducts as any[]).find((record) => record.slug === item.slug)
-        if (shouldRepairProduct(existing) && existing?.documentId) {
-          await strapi.documents('api::product.product').update({
-            documentId: existing.documentId,
-            status: 'draft',
-            data: {
-              titleCn: item.titleCn,
-              titleEn: item.titleEn,
-              summaryCn: item.summaryCn,
-              summaryEn: item.summaryEn,
-              slug: item.slug,
-              tags: item.tags,
-              status: item.status as 'published' | 'draft',
-              category: categoryMap.get(item.categorySlug) || null
-            }
-          })
-        }
-      }
-    }
-
-    const existingCertificates = await strapi.documents('api::certificate.certificate').findMany({ status: 'draft' })
-    if (!existingCertificates.length) {
-      for (const item of seedData.certificates) {
-        await strapi.documents('api::certificate.certificate').create({ data: item })
-      }
-    } else {
-      for (const item of seedData.certificates) {
-        const existing = (existingCertificates as any[]).find((record) => record.sort === item.sort)
-        if (shouldRepairCertificate(existing) && existing?.documentId) {
-          await strapi.documents('api::certificate.certificate').update({
-            documentId: existing.documentId,
-            status: 'draft',
-            data: item
-          })
-        }
-      }
-    }
+    await runContentMigrations(strapi)
+    await syncEditorPermissions(strapi)
   }
 }

@@ -1,0 +1,27 @@
+{
+  "collectionName": "components_shared_hero_slides",
+  "info": {
+    "displayName": "Hero Slide"
+  },
+  "attributes": {
+    "image": {
+      "type": "media",
+      "multiple": false,
+      "allowedTypes": [
+        "images"
+      ]
+    },
+    "titleCn": {
+      "type": "string"
+    },
+    "titleEn": {
+      "type": "string"
+    },
+    "bodyCn": {
+      "type": "text"
+    },
+    "bodyEn": {
+      "type": "text"
+    }
+  }
+}
