@@ -56,8 +56,27 @@ const editableFields: Record<string, string[]> = {
     'videoTitleCn', 'videoTitleEn', 'videoBodyCn', 'videoBodyEn', 'videoUrl', 'videoPoster',
     'teamImage', 'customerImage'
   ],
-  'api::global-setting.global-setting': ['logo', 'logoLight', 'whatsappNumber', 'whatsappQr', 'wechatId', 'wechatQr'],
-  'api::factory-page.factory-page': ['stats.value', 'stats.labelCn', 'stats.labelEn']
+  'api::global-setting.global-setting': ['logo', 'logoLight', 'whatsappNumber', 'whatsappQr', 'wechatId', 'wechatQr', 'productHeroImage'],
+  'api::factory-page.factory-page': ['heroImage', 'stats.value', 'stats.labelCn', 'stats.labelEn'],
+  'api::about-page.about-page': ['heroImage'],
+  'api::contact-page.contact-page': ['heroImage'],
+  'api::privacy-page.privacy-page': ['heroImage'],
+  'api::inquiry.inquiry': ['isRead']
+}
+
+/** Opening an inquiry in the admin counts as reading it, which clears it from the unread badge. */
+const markInquiryReadOnOpen = (strapi: Core.Strapi) => {
+  strapi.documents.use(async (context, next) => {
+    const result: any = await next()
+    if (context.uid !== 'api::inquiry.inquiry' || context.action !== 'findOne' || !result?.documentId || result.isRead) return result
+    try {
+      await strapi.db.query('api::inquiry.inquiry').updateMany({ where: { documentId: result.documentId }, data: { isRead: true } })
+      result.isRead = true
+    } catch (error) {
+      strapi.log.warn(`[inquiry] could not mark ${result.documentId} as read: ${error}`)
+    }
+    return result
+  })
 }
 
 const syncEditorPermissions = async (strapi: Core.Strapi) => {
@@ -85,7 +104,9 @@ const syncEditorPermissions = async (strapi: Core.Strapi) => {
 }
 
 export default {
-  register() {},
+  register({ strapi }: { strapi: Core.Strapi }) {
+    markInquiryReadOnOpen(strapi)
+  },
 
   async bootstrap({ strapi }: { strapi: Core.Strapi }) {
     await runBootstrapSelfHeal(strapi)

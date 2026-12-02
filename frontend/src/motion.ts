@@ -120,15 +120,17 @@ function bindNaturalFrames(scope: Scope) {
   })
 }
 
-function animateCounter(element: HTMLElement) {
+// Only plain quantities such as "15+" or "500K+" count up; names such as "ISO 9001" stay as they are.
+const countable = (raw: string) => raw.match(/^([0-9][0-9,]*)(\D{0,3})$/)
+
+function animateCounter(element: HTMLElement, delay: number) {
   const raw = element.dataset.countValue || ''
-  // Only plain quantities such as "15+" or "500K+" count up; names such as "ISO 9001" stay as they are.
-  const match = raw.match(/^([0-9][0-9,]*)(\D{0,3})$/)
+  const match = countable(raw)
   if (!match || reducedMotion()) return
   const target = Number(match[1].replaceAll(',', ''))
-  const startedAt = performance.now()
+  const startedAt = performance.now() + delay
   const step = (now: number) => {
-    const progress = Math.min((now - startedAt) / 1200, 1)
+    const progress = Math.max(0, Math.min((now - startedAt) / 1600, 1))
     const value = Math.round(target * (1 - Math.pow(1 - progress, 3)))
     element.textContent = progress < 1 ? `${value.toLocaleString('en-US')}${match[2]}` : raw
     if (progress < 1) requestAnimationFrame(step)
@@ -141,7 +143,7 @@ const REVEAL_VARIANTS: Array<[string, string]> = [
   ['.split__media, .video-frame, .inquiry-copy, .contact-card, .product-detail__gallery', 'left'],
   ['.split__content, .video-copy, .inquiry-card, .product-detail__info', 'right'],
   ['.natural-item, .certificate-card', 'zoom'],
-  ['.product-card, .value-card, .download-card, .testimonial-card, .timeline-item, .stat-card, .legal-card, .sidebar-card, .step-card', 'up']
+  ['.product-card, .value-card, .download-card, .testimonial-card, .timeline-item, .stat-card, .legal-card, .sidebar-card, .step-card, .metrics__inner > div', 'up']
 ]
 
 function bindReveal(scope: Scope) {
@@ -169,15 +171,30 @@ function bindReveal(scope: Scope) {
   scope.addEventListener('abort', () => observer.disconnect())
 }
 
+/**
+ * Counters start from zero and count up once on screen. The figures right under the hero are on screen as
+ * soon as a wide window loads, so the count waits for the page to settle and follows the card's reveal;
+ * otherwise it would finish unseen while the banner is still loading and only phones would show it.
+ */
 function bindCounters(scope: Scope) {
   const counters = document.querySelectorAll<HTMLElement>('[data-count-value]')
-  if (!('IntersectionObserver' in window)) return
+  if (!('IntersectionObserver' in window) || reducedMotion()) return
+  counters.forEach((element) => {
+    const match = countable(element.dataset.countValue || '')
+    if (match) element.textContent = `0${match[2]}`
+  })
   const observer = new IntersectionObserver((entries) => entries.forEach((entry) => {
     if (!entry.isIntersecting) return
-    animateCounter(entry.target as HTMLElement)
-    observer.unobserve(entry.target)
-  }), { threshold: 0.4 })
-  counters.forEach((element) => observer.observe(element))
+    const element = entry.target as HTMLElement
+    const card = element.parentElement
+    const siblings = card?.parentElement ? Array.from(card.parentElement.children) : []
+    const stagger = (Math.max(siblings.indexOf(card as Element), 0) % 4) * 90
+    animateCounter(element, 350 + stagger)
+    observer.unobserve(element)
+  }), { threshold: 0.15 })
+  const start = () => counters.forEach((element) => observer.observe(element))
+  if (document.readyState === 'complete') start()
+  else window.addEventListener('load', start, { signal: scope, once: true })
   scope.addEventListener('abort', () => observer.disconnect())
 }
 

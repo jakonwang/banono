@@ -10,12 +10,40 @@
     "draftAndPublish": false
   },
   "attributes": {
-    "name": { "type": "string", "required": true },
-    "company": { "type": "string" },
-    "email": { "type": "email", "required": true },
-    "phone": { "type": "string" },
-    "message": { "type": "text", "required": true },
-    "status": { "type": "enumeration", "enum": ["new", "processing", "quoted", "done"], "default": "new" },
-    "notes": { "type": "text" }
+    "name": {
+      "type": "string",
+      "required": true
+    },
+    "company": {
+      "type": "string"
+    },
+    "email": {
+      "type": "email",
+      "required": true
+    },
+    "phone": {
+      "type": "string"
+    },
+    "message": {
+      "type": "text",
+      "required": true
+    },
+    "status": {
+      "type": "enumeration",
+      "enum": [
+        "new",
+        "processing",
+        "quoted",
+        "done"
+      ],
+      "default": "new"
+    },
+    "notes": {
+      "type": "text"
+    },
+    "isRead": {
+      "type": "boolean",
+      "default": false
+    }
   }
 }

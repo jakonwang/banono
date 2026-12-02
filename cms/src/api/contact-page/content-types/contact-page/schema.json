@@ -10,19 +10,48 @@
     "draftAndPublish": true
   },
   "attributes": {
-    "heroTitleCn": { "type": "string" },
-    "heroTitleEn": { "type": "string" },
-    "heroBodyCn": { "type": "text" },
-    "heroBodyEn": { "type": "text" },
-    "phone": { "type": "string" },
-    "email": { "type": "string" },
-    "addressCn": { "type": "text" },
-    "addressEn": { "type": "text" },
-    "mapImage": { "type": "media", "multiple": false, "allowedTypes": ["images"] },
+    "heroTitleCn": {
+      "type": "string"
+    },
+    "heroTitleEn": {
+      "type": "string"
+    },
+    "heroBodyCn": {
+      "type": "text"
+    },
+    "heroBodyEn": {
+      "type": "text"
+    },
+    "phone": {
+      "type": "string"
+    },
+    "email": {
+      "type": "string"
+    },
+    "addressCn": {
+      "type": "text"
+    },
+    "addressEn": {
+      "type": "text"
+    },
+    "mapImage": {
+      "type": "media",
+      "multiple": false,
+      "allowedTypes": [
+        "images"
+      ]
+    },
     "formHints": {
       "type": "component",
       "repeatable": true,
       "component": "shared.localized-point"
+    },
+    "heroImage": {
+      "type": "media",
+      "multiple": false,
+      "allowedTypes": [
+        "images"
+      ]
     }
   }
 }

@@ -43,6 +43,13 @@
       "type": "component",
       "repeatable": true,
       "component": "shared.stat-item"
+    },
+    "heroImage": {
+      "type": "media",
+      "multiple": false,
+      "allowedTypes": [
+        "images"
+      ]
     }
   }
 }

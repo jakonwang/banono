@@ -66,7 +66,7 @@ export default {
   async site(ctx: any) {
     const [globalSetting, homePage, factoryPage, aboutPage, contactPage, privacyPage, oemPage, downloadPage, categories, products, certificates] =
       await Promise.all([
-        (strapi.documents('api::global-setting.global-setting') as any).findFirst({ status: 'draft', populate: ['logo', 'logoLight', 'whatsappQr', 'wechatQr'] }),
+        (strapi.documents('api::global-setting.global-setting') as any).findFirst({ status: 'draft', populate: ['logo', 'logoLight', 'whatsappQr', 'wechatQr', 'productHeroImage'] }),
         (strapi.documents('api::home-page.home-page') as any).findFirst({
           status: 'draft',
           populate: {
@@ -84,10 +84,10 @@ export default {
             customerImage: true
           }
         }),
-        (strapi.documents('api::factory-page.factory-page') as any).findFirst({ status: 'draft', populate: ['gallery', 'capabilities', 'qualityPoints', 'stats'] }),
-        (strapi.documents('api::about-page.about-page') as any).findFirst({ status: 'draft', populate: ['teamImages', 'timeline', 'values'] }),
-        (strapi.documents('api::contact-page.contact-page') as any).findFirst({ status: 'draft', populate: ['mapImage', 'formHints'] }),
-        (strapi.documents('api::privacy-page.privacy-page') as any).findFirst({ status: 'draft' }),
+        (strapi.documents('api::factory-page.factory-page') as any).findFirst({ status: 'draft', populate: ['heroImage', 'gallery', 'capabilities', 'qualityPoints', 'stats'] }),
+        (strapi.documents('api::about-page.about-page') as any).findFirst({ status: 'draft', populate: ['heroImage', 'teamImages', 'timeline', 'values'] }),
+        (strapi.documents('api::contact-page.contact-page') as any).findFirst({ status: 'draft', populate: ['heroImage', 'mapImage', 'formHints'] }),
+        (strapi.documents('api::privacy-page.privacy-page') as any).findFirst({ status: 'draft', populate: ['heroImage'] }),
         (strapi.documents('api::oem-page.oem-page') as any).findFirst({ status: 'draft', populate: ['heroImage', 'capabilities'] }),
         (strapi.documents('api::download-page.download-page') as any).findFirst({ status: 'draft', populate: { heroImage: true, downloads: { populate: ['file'] } } }),
         (strapi.documents('api::product-category.product-category') as any).findMany({
@@ -137,9 +137,10 @@ export default {
         values: ensureArray<any>(aboutPage?.values).map(block)
       },
       formHints: ensureArray<any>(contactPage?.formHints).map(point),
+      // A slide without an uploaded picture still shows; the frontend gives it a bundled photo.
       heroSlides: ensureArray<any>(homePage?.heroSlides)
         .map((item) => ({ image: mediaUrl(item?.image), ...block(item) }))
-        .filter((item) => item.image),
+        .filter((item) => item.image || item.title.cn || item.title.en),
       hero: {
         title: localized(homePage?.heroTitleCn || '', homePage?.heroTitleEn || ''),
         body: localized(homePage?.heroBodyCn || '', homePage?.heroBodyEn || '')
@@ -226,12 +227,15 @@ export default {
         homeHero: homePage?.heroBackgroundUrl || mediaUrl(homePage?.heroImage),
         homeTeam: mediaUrl(homePage?.teamImage) || '/site-assets/team-1.jpg',
         homeCustomer: mediaUrl(homePage?.customerImage),
-        factoryHero: ensureArray<any>(factoryPage?.gallery)[0] ? mediaUrl(ensureArray<any>(factoryPage?.gallery)[0]) : '',
+        factoryHero: mediaUrl(factoryPage?.heroImage),
+        productHero: mediaUrl(globalSetting?.productHeroImage),
+        contactHero: mediaUrl(contactPage?.heroImage),
+        privacyHero: mediaUrl(privacyPage?.heroImage),
         factoryGalleryMain: ensureArray<any>(factoryPage?.gallery)[0] ? mediaUrl(ensureArray<any>(factoryPage?.gallery)[0]) : '',
         factoryGalleryLab: ensureArray<any>(factoryPage?.gallery)[1] ? mediaUrl(ensureArray<any>(factoryPage?.gallery)[1]) : '',
         factoryGalleryQc: ensureArray<any>(factoryPage?.gallery)[2] ? mediaUrl(ensureArray<any>(factoryPage?.gallery)[2]) : '',
         factoryGalleryWarehouse: ensureArray<any>(factoryPage?.gallery)[3] ? mediaUrl(ensureArray<any>(factoryPage?.gallery)[3]) : '',
-        aboutHero: aboutPage?.heroBackgroundUrl || (ensureArray<any>(aboutPage?.teamImages)[0] ? mediaUrl(ensureArray<any>(aboutPage?.teamImages)[0]) : ''),
+        aboutHero: mediaUrl(aboutPage?.heroImage) || aboutPage?.heroBackgroundUrl || (ensureArray<any>(aboutPage?.teamImages)[0] ? mediaUrl(ensureArray<any>(aboutPage?.teamImages)[0]) : ''),
         aboutLeaderOne: ensureArray<any>(aboutPage?.teamImages)[0] ? mediaUrl(ensureArray<any>(aboutPage?.teamImages)[0]) : '',
         aboutLeaderTwo: ensureArray<any>(aboutPage?.teamImages)[1] ? mediaUrl(ensureArray<any>(aboutPage?.teamImages)[1]) : '',
         contactMap: mediaUrl(contactPage?.mapImage),

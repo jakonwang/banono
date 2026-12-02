@@ -1,5 +1,19 @@
 import type { Schema, Struct } from '@strapi/strapi';
 
+export interface SharedHeroSlide extends Struct.ComponentSchema {
+  collectionName: 'components_shared_hero_slides';
+  info: {
+    displayName: 'Hero Slide';
+  };
+  attributes: {
+    bodyCn: Schema.Attribute.Text;
+    bodyEn: Schema.Attribute.Text;
+    image: Schema.Attribute.Media<'images'>;
+    titleCn: Schema.Attribute.String;
+    titleEn: Schema.Attribute.String;
+  };
+}
+
 export interface SharedHomeCase extends Struct.ComponentSchema {
   collectionName: 'components_shared_home_cases';
   info: {
@@ -133,6 +147,7 @@ export interface SharedTimelineItem extends Struct.ComponentSchema {
 declare module '@strapi/strapi' {
   export module Public {
     export interface ComponentSchemas {
+      'shared.hero-slide': SharedHeroSlide;
       'shared.home-case': SharedHomeCase;
       'shared.home-download': SharedHomeDownload;
       'shared.home-faq': SharedHomeFaq;

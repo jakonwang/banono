@@ -10,14 +10,34 @@
     "draftAndPublish": true
   },
   "attributes": {
-    "heroTitleCn": { "type": "string" },
-    "heroTitleEn": { "type": "string" },
-    "heroBodyCn": { "type": "text" },
-    "heroBodyEn": { "type": "text" },
-    "heroBackgroundUrl": { "type": "string" },
-    "introCn": { "type": "richtext" },
-    "introEn": { "type": "richtext" },
-    "teamImages": { "type": "media", "multiple": true, "allowedTypes": ["images"] },
+    "heroTitleCn": {
+      "type": "string"
+    },
+    "heroTitleEn": {
+      "type": "string"
+    },
+    "heroBodyCn": {
+      "type": "text"
+    },
+    "heroBodyEn": {
+      "type": "text"
+    },
+    "heroBackgroundUrl": {
+      "type": "string"
+    },
+    "introCn": {
+      "type": "richtext"
+    },
+    "introEn": {
+      "type": "richtext"
+    },
+    "teamImages": {
+      "type": "media",
+      "multiple": true,
+      "allowedTypes": [
+        "images"
+      ]
+    },
     "timeline": {
       "type": "component",
       "repeatable": true,
@@ -27,6 +47,13 @@
       "type": "component",
       "repeatable": true,
       "component": "shared.localized-block"
+    },
+    "heroImage": {
+      "type": "media",
+      "multiple": false,
+      "allowedTypes": [
+        "images"
+      ]
     }
   }
 }

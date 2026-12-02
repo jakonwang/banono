@@ -79,6 +79,13 @@
       "allowedTypes": [
         "images"
       ]
+    },
+    "productHeroImage": {
+      "type": "media",
+      "multiple": false,
+      "allowedTypes": [
+        "images"
+      ]
     }
   }
 }

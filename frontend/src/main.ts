@@ -254,8 +254,25 @@ function whatsappLink() {
   return digits.length >= 7 ? `https://wa.me/${digits}` : ''
 }
 
+/** A contact field may hold several values, e.g. "a@x.com / b@x.com"; each gets its own line. */
+function splitContacts(value: string) {
+  return value.split(/\s*(?:[\/,;，；、|]|\n)\s*/).map((item) => item.trim()).filter(Boolean)
+}
+
+function footerContact(icon: string, label: string, value: string, href: string) {
+  return `<li class="footer-contact"><span class="footer-contact__icon" aria-hidden="true"><svg viewBox="0 0 24 24">${icon}</svg></span><span class="footer-contact__text"><small>${esc(label)}</small>${href ? `<a href="${esc(href)}">${esc(value)}</a>` : `<span>${esc(value)}</span>`}</span></li>`
+}
+
 function renderFooter() {
   const { email, phone, address } = contactInfo()
+  const mailIcon = '<path d="M4 6h16v12H4zM4 7l8 6 8-6"/>'
+  const phoneIcon = '<path d="M6.6 3.5 9.4 4.4 10 8.4 8 9.9a12 12 0 0 0 6.1 6.1l1.5-2 4 .6.9 2.8c-.2 1.6-1.6 2.7-3.2 2.6C10.6 19.4 4.6 13.4 4 6.7c-.1-1.6 1-3 2.6-3.2Z"/>'
+  const pinIcon = '<path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21Z"/><circle cx="12" cy="9.5" r="2.5"/>'
+  const contacts = [
+    ...splitContacts(email).map((value) => footerContact(mailIcon, tr('邮箱', 'Email'), value, `mailto:${value}`)),
+    ...splitContacts(phone).map((value) => footerContact(phoneIcon, tr('电话', 'Phone'), value, `tel:${value.replace(/[^\d+]/g, '')}`)),
+    ...(address ? [footerContact(pinIcon, tr('地址', 'Address'), address, '')] : [])
+  ]
   const whatsapp = whatsappLink()
   const capabilityPages: Page[] = ['oem', 'factory-strength', 'factory-strength', 'contact']
   return `
@@ -273,11 +290,9 @@ function renderFooter() {
           <h3>${t().footerCapabilityTitle}</h3>
           ${t().footerCapabilityLinks.map((item, index) => `<a href="${pathOf(capabilityPages[index])}">${item}</a>`).join('')}
         </div>
-        <div class="site-footer__column">
+        <div class="site-footer__column site-footer__contact">
           <h3>${t().footerContactTitle}</h3>
-          ${email ? `<a href="mailto:${esc(email)}">${esc(email)}</a>` : ''}
-          ${phone ? `<a href="tel:${esc(phone.replace(/[^\d+]/g, ''))}">${esc(phone)}</a>` : ''}
-          ${address ? `<span>${esc(address)}</span>` : ''}
+          <ul class="footer-contacts">${contacts.join('')}</ul>
         </div>
         <div class="site-footer__qr">
           <h3>${tr('扫码咨询', 'Chat With Us')}</h3>
@@ -418,15 +433,17 @@ function certificateSection() {
 function heroSlides() {
   const site = state.site
   const fallback = { title: textOf(site?.hero?.title) || t().heroTitle, body: textOf(site?.hero?.body) || t().heroBody }
-  const configured = (site?.heroSlides || []).map((item) => ({
-    image: item.image,
+  const photos = [site?.images?.homeHero || '/site-assets/factory-cleanroom.jpg', '/site-assets/office-2.jpg', '/site-assets/office-1.jpg']
+  const configured = (site?.heroSlides || []).map((item, index) => ({
+    // A slide saved without a picture borrows the photo that used to sit in its position.
+    image: item.image || photos[index % photos.length],
     title: textOf(item.title) || fallback.title,
     body: textOf(item.body) || fallback.body
   }))
   if (configured.length) return configured
   // Until slides are added in the CMS the configured banner leads, followed by the company's own photos.
   return [
-    { image: site?.images?.homeHero || '/site-assets/factory-cleanroom.jpg', ...fallback },
+    { image: photos[0], ...fallback },
     {
       image: '/site-assets/office-2.jpg',
       title: tr('严谨品控，始终如一', 'Consistent quality, batch after batch'),
@@ -620,15 +637,17 @@ function renderHome() {
 
 function contactRows() {
   const { email, phone, address } = contactInfo()
-  const rows: Array<[string, string, string]> = [
-    ['Email', email, email ? `mailto:${email}` : ''],
-    [tr('电话', 'Phone'), phone, phone ? `tel:${phone.replace(/[^\d+]/g, '')}` : ''],
-    ['WhatsApp', state.site?.social?.whatsappNumber || '', whatsappLink()],
-    [tr('地址', 'Address'), address, '']
+  const links = (values: string[], href: (value: string) => string) => values.map((value) => `<a href="${esc(href(value))}">${esc(value)}</a>`).join('')
+  const whatsapp = state.site?.social?.whatsappNumber || ''
+  const rows: Array<[string, string]> = [
+    ['Email', links(splitContacts(email), (value) => `mailto:${value}`)],
+    [tr('电话', 'Phone'), links(splitContacts(phone), (value) => `tel:${value.replace(/[^\d+]/g, '')}`)],
+    ['WhatsApp', whatsapp ? links([whatsapp], () => whatsappLink() || '#') : ''],
+    [tr('地址', 'Address'), esc(address)]
   ]
   return `<dl class="contact-rows">${rows
-    .filter(([, value]) => value)
-    .map(([label, value, href]) => `<div><dt>${label}</dt><dd>${href ? `<a href="${esc(href)}">${esc(value)}</a>` : esc(value)}</dd></div>`)
+    .filter(([, html]) => html)
+    .map(([label, html]) => `<div><dt>${label}</dt><dd>${html}</dd></div>`)
     .join('')}</dl>`
 }
 
@@ -715,7 +734,7 @@ function renderProductCenter() {
     button(parent.id, textOf(parent.name), child) + categories.filter((item) => item.parentId === parent.id).map((item) => tree(item, true)).join('')
   const roots = categories.filter((item) => !item.parentId || !ids.has(item.parentId))
   return `
-    ${pageHero({ eyebrow: t().productCenterEyebrow, title: t().productCenterTitle, body: t().productCenterBody })}
+    ${pageHero({ eyebrow: t().productCenterEyebrow, title: t().productCenterTitle, body: t().productCenterBody, image: state.site?.images?.productHero })}
     <section class="section">
       <div class="shell catalog-layout">
         <aside class="catalog-sidebar">
@@ -779,7 +798,7 @@ function renderFactoryStrength() {
   const steps = quality.length ? quality : t().qualityCards
   const title = textOf(section?.heroTitle) || t().factoryHeroTitle
   return `
-    ${pageHero({ eyebrow: t().factoryHeroEyebrow, title, body: textOf(section?.heroBody) || t().factoryHeroBody, image: '/site-assets/factory-cleanroom.jpg' })}
+    ${pageHero({ eyebrow: t().factoryHeroEyebrow, title, body: textOf(section?.heroBody) || t().factoryHeroBody, image: state.site?.images?.factoryHero || '/site-assets/factory-cleanroom.jpg' })}
     <section class="section section--compact"><div class="shell stat-grid">${shownStats.map((item) => `<article class="stat-card"><strong data-count-value="${esc(item.value)}">${esc(item.value)}</strong><span>${esc(item.label)}</span></article>`).join('')}</div></section>
     <section class="section section--tight-top">
       <div class="shell">
@@ -842,7 +861,7 @@ function renderContact() {
   const section = state.site?.sections?.contact
   const hints = plainPoints(state.site?.formHints)
   return `
-    ${pageHero({ eyebrow: t().contactEyebrow, title: textOf(section?.heroTitle) || t().contactTitle, body: textOf(section?.heroBody) || t().contactBody })}
+    ${pageHero({ eyebrow: t().contactEyebrow, title: textOf(section?.heroTitle) || t().contactTitle, body: textOf(section?.heroBody) || t().contactBody, image: state.site?.images?.contactHero })}
     <section class="section">
       <div class="shell contact-layout">
         <div class="contact-card">
@@ -862,7 +881,7 @@ function renderContact() {
 function renderPrivacy() {
   const section = state.site?.sections?.privacy
   return `
-    ${pageHero({ eyebrow: t().privacyEyebrow, title: textOf(section?.heroTitle) || t().privacyTitle, body: t().privacyBody })}
+    ${pageHero({ eyebrow: t().privacyEyebrow, title: textOf(section?.heroTitle) || t().privacyTitle, body: t().privacyBody, image: state.site?.images?.privacyHero })}
     <section class="section">
       <div class="shell legal">
         ${textOf(section?.heroBody) ? `<div class="legal__intro">${paragraphs(textOf(section?.heroBody))}</div>` : ''}

@@ -457,6 +457,7 @@ export interface ApiAboutPageAboutPage extends Struct.SingleTypeSchema {
     heroBackgroundUrl: Schema.Attribute.String;
     heroBodyCn: Schema.Attribute.Text;
     heroBodyEn: Schema.Attribute.Text;
+    heroImage: Schema.Attribute.Media<'images'>;
     heroTitleCn: Schema.Attribute.String;
     heroTitleEn: Schema.Attribute.String;
     introCn: Schema.Attribute.RichText;
@@ -529,6 +530,7 @@ export interface ApiContactPageContactPage extends Struct.SingleTypeSchema {
     formHints: Schema.Attribute.Component<'shared.localized-point', true>;
     heroBodyCn: Schema.Attribute.Text;
     heroBodyEn: Schema.Attribute.Text;
+    heroImage: Schema.Attribute.Media<'images'>;
     heroTitleCn: Schema.Attribute.String;
     heroTitleEn: Schema.Attribute.String;
     locale: Schema.Attribute.String & Schema.Attribute.Private;
@@ -599,6 +601,7 @@ export interface ApiFactoryPageFactoryPage extends Struct.SingleTypeSchema {
     gallery: Schema.Attribute.Media<'images', true>;
     heroBodyCn: Schema.Attribute.Text;
     heroBodyEn: Schema.Attribute.Text;
+    heroImage: Schema.Attribute.Media<'images'>;
     heroTitleCn: Schema.Attribute.String;
     heroTitleEn: Schema.Attribute.String;
     locale: Schema.Attribute.String & Schema.Attribute.Private;
@@ -609,6 +612,7 @@ export interface ApiFactoryPageFactoryPage extends Struct.SingleTypeSchema {
       Schema.Attribute.Private;
     publishedAt: Schema.Attribute.DateTime;
     qualityPoints: Schema.Attribute.Component<'shared.localized-point', true>;
+    stats: Schema.Attribute.Component<'shared.stat-item', true>;
     updatedAt: Schema.Attribute.DateTime;
     updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
       Schema.Attribute.Private;
@@ -641,18 +645,25 @@ export interface ApiGlobalSettingGlobalSetting extends Struct.SingleTypeSchema {
       'api::global-setting.global-setting'
     > &
       Schema.Attribute.Private;
+    logo: Schema.Attribute.Media<'images'>;
+    logoLight: Schema.Attribute.Media<'images'>;
     logoMark: Schema.Attribute.String &
       Schema.Attribute.SetMinMaxLength<{
         maxLength: 4;
       }>;
     navItems: Schema.Attribute.Component<'shared.nav-item', true>;
     phone: Schema.Attribute.String;
+    productHeroImage: Schema.Attribute.Media<'images'>;
     publishedAt: Schema.Attribute.DateTime;
     seoDescription: Schema.Attribute.Text;
     seoTitle: Schema.Attribute.String;
     updatedAt: Schema.Attribute.DateTime;
     updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
       Schema.Attribute.Private;
+    wechatId: Schema.Attribute.String;
+    wechatQr: Schema.Attribute.Media<'images'>;
+    whatsappNumber: Schema.Attribute.String;
+    whatsappQr: Schema.Attribute.Media<'images'>;
   };
 }
 
@@ -680,6 +691,7 @@ export interface ApiHomePageHomePage extends Struct.SingleTypeSchema {
     heroBodyCn: Schema.Attribute.Text;
     heroBodyEn: Schema.Attribute.Text;
     heroImage: Schema.Attribute.Media<'images'>;
+    heroSlides: Schema.Attribute.Component<'shared.hero-slide', true>;
     heroTitleCn: Schema.Attribute.String;
     heroTitleEn: Schema.Attribute.String;
     locale: Schema.Attribute.String & Schema.Attribute.Private;
@@ -720,6 +732,7 @@ export interface ApiInquiryInquiry extends Struct.CollectionTypeSchema {
     createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
       Schema.Attribute.Private;
     email: Schema.Attribute.Email & Schema.Attribute.Required;
+    isRead: Schema.Attribute.Boolean & Schema.Attribute.DefaultTo<false>;
     locale: Schema.Attribute.String & Schema.Attribute.Private;
     localizations: Schema.Attribute.Relation<
       'oneToMany',
@@ -792,6 +805,7 @@ export interface ApiPrivacyPagePrivacyPage extends Struct.SingleTypeSchema {
     createdAt: Schema.Attribute.DateTime;
     createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
       Schema.Attribute.Private;
+    heroImage: Schema.Attribute.Media<'images'>;
     locale: Schema.Attribute.String & Schema.Attribute.Private;
     localizations: Schema.Attribute.Relation<
       'oneToMany',
